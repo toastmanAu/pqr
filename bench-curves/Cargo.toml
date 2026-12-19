@@ -1,0 +1,29 @@
+[package]
+name = "bench-curves"
+description = "CKB-VM cycle benchmark: signature verification on several elliptic curves (RustCrypto, ed25519-dalek)"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+
+# Exactly one curve feature per build, so each binary carries one curve only.
+[features]
+k256 = ["dep:k256"]
+p256 = ["dep:p256"]
+p384 = ["dep:p384"]
+p521 = ["dep:p521"]
+ed25519 = ["dep:ed25519-dalek"]
+
+[dependencies]
+ckb-std = { version = "=1.1.0", default-features = false, features = ["allocator", "dummy-atomic"] }
+k256 = { version = "=0.14.0", default-features = false, features = ["ecdsa"], optional = true }
+p256 = { version = "=0.14.0", default-features = false, features = ["ecdsa"], optional = true }
+p384 = { version = "=0.14.0", default-features = false, features = ["ecdsa"], optional = true }
+p521 = { version = "=0.14.1", default-features = false, features = ["ecdsa"], optional = true }
+ed25519-dalek = { version = "=3.0.0", default-features = false, optional = true }
+
+[profile.release]
+overflow-checks = true
+opt-level = 3
+lto = true
+codegen-units = 1
+panic = "abort"
