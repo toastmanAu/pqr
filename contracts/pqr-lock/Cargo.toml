@@ -8,3 +8,8 @@ license.workspace = true
 [dependencies]
 ckb-std.workspace = true
 pqr-core.workspace = true
+shrincs-verify = { path = "../../shrincs-verify" }
+
+[features]
+# TRIAL: see shrincs-verify. Set PQR_LOCK_FEATURES=opt-sha256 for build-contracts.sh.
+opt-sha256 = ["shrincs-verify/opt-sha256"]

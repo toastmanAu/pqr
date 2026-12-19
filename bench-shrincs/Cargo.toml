@@ -9,6 +9,9 @@ license = "MIT"
 ckb-std = { version = "=1.1.0", default-features = false, features = ["allocator", "dummy-atomic"] }
 shrincs-verify = { path = "../shrincs-verify" }
 
+[features]
+opt-sha256 = ["shrincs-verify/opt-sha256"]
+
 [profile.release]
 overflow-checks = true
 opt-level = 3

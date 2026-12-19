@@ -1,7 +1,7 @@
 //! SHA-256 instantiations of the SHRINCS tweakable hashes and message hashes.
 
 use crate::params::N;
-use sha2::{Digest, Sha256};
+use crate::sha::Sha256;
 
 pub type Node = [u8; N];
 
@@ -85,7 +85,7 @@ pub fn message_digest(r: &Node, pk_seed: &Node, root: &Node, body: &[&[u8]], tai
     outer.update(pk_seed);
     outer.update(inner.finalize());
     outer.update(tail);
-    outer.finalize().into()
+    outer.finalize()
 }
 
 /// base_2b with 4-bit digits over a full node: high nibble first.

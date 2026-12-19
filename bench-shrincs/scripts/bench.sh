@@ -7,7 +7,8 @@ cd "$(dirname "$0")/.."
 CASES=$(mktemp)
 python3 scripts/embed_vectors.py > "$CASES"
 trap 'rm -f "$CASES"' EXIT
-cargo build --release --target riscv64imac-unknown-none-elf >&2
+# FEATURES=opt-sha256 measures the C SHA-256 (needs CLANG=clang-17).
+cargo build --release --target riscv64imac-unknown-none-elf ${FEATURES:+--features "$FEATURES"} >&2
 BIN=target/riscv64imac-unknown-none-elf/release/bench-shrincs
 echo "binary_bytes $(stat -c %s "$BIN")"
 run() { ckb-debugger --bin "$BIN" "$1" 2>&1 || true; }

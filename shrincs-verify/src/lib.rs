@@ -5,13 +5,16 @@
 //! stateless (indicator byte 255, SLH-DSA-style) or stateful (indicator byte = leaf
 //! height, WOTS+C under an XMSS tree). Verifying recomputes one of the two roots.
 //!
-//! The verifier allocates nothing, uses no unsafe code and handles no secret data, so
+//! The verifier allocates nothing, uses no unsafe code (unless the `opt-sha256` feature
+//! swaps in a C hash) and handles no secret data, so
 //! nothing in it needs to be constant-time. The optional `signer` feature adds a
 //! test-grade signer; contracts must not enable it.
 #![no_std]
-#![forbid(unsafe_code)]
+#![cfg_attr(not(feature = "opt-sha256"), forbid(unsafe_code))]
+#![deny(unsafe_code)]
 
 mod hash;
+mod sha;
 pub mod params;
 #[cfg(feature = "signer")]
 pub mod signer;

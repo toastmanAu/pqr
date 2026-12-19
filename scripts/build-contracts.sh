@@ -36,7 +36,7 @@ case "$label" in
   test)
     build tripwire --features test-key
     tool key-check "$out/tripwire" test
-    PQR_TRIPWIRE_TYPE_HASH="$(tool script-hash "$out/tripwire" "$TEST_TRIPWIRE_ARGS")" build pqr-lock
+    PQR_TRIPWIRE_TYPE_HASH="$(tool script-hash "$out/tripwire" "$TEST_TRIPWIRE_ARGS")" build pqr-lock ${PQR_LOCK_FEATURES:+--features "$PQR_LOCK_FEATURES"}
     ;;
   release)
     build tripwire
@@ -44,7 +44,7 @@ case "$label" in
     if [ -n "${2:-}" ]; then
       [[ "$2" =~ ^[0-9a-f]{64}$ ]] || { echo "type args must be 64 lowercase hex digits" >&2; exit 2; }
       # The hash is derived here from the binary just built, never typed in.
-      PQR_TRIPWIRE_TYPE_HASH="$(tool script-hash "$out/tripwire" "$2")" build pqr-lock
+      PQR_TRIPWIRE_TYPE_HASH="$(tool script-hash "$out/tripwire" "$2")" build pqr-lock ${PQR_LOCK_FEATURES:+--features "$PQR_LOCK_FEATURES"}
     else
       echo "lock not built: pass the live Tripwire cell's type args to build it"
     fi
