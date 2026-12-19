@@ -208,6 +208,21 @@ fn malformed_tables_are_refused() {
         "total size"
     );
     assert_eq!(find(patched(4, 12)), Err(Error::WitnessMalformed), "first offset");
+    // Fields that start four bytes late in a table that is otherwise consistent: the
+    // sizes, the order and the length prefix all agree, so only the first-offset rule
+    // refuses it.
+    let gapped = {
+        let shift = |at: usize| (u32::from_le_bytes(good[at..at + 4].try_into().unwrap()) + 4).to_le_bytes();
+        [&shift(0)[..], &shift(4), &shift(8), &shift(12), &[0; 4], &good[16..]].concat()
+    };
+    assert_eq!(find(gapped), Err(Error::WitnessMalformed), "gap after the header");
+    // A lock field two bytes long cannot hold its own four-byte length.
+    let short_field = [18u32, 16, 18, 18].map(u32::to_le_bytes).concat();
+    assert_eq!(
+        find([&short_field[..], &[0, 0]].concat()),
+        Err(Error::WitnessMalformed),
+        "field shorter than a length"
+    );
     assert_eq!(
         find(patched(8, 15)),
         Err(Error::WitnessMalformed),

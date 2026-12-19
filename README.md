@@ -36,6 +36,7 @@ scripts/build-contracts.sh test          # binaries into build/test/
 (cd pqr-core && cargo test --release)
 (cd vm-tests && cargo test --release)
 bench-shrincs/scripts/bench.sh
+scripts/probe_guards.py                  # remove each guard in turn; a test must go red
 ```
 
 Needs the `riscv64imac-unknown-none-elf` Rust target and `ckb-debugger`.

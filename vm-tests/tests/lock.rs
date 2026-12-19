@@ -373,6 +373,17 @@ fn malformed_witnesses_are_refused() {
         world.run(&with([&good_witness[..], &[0]].concat())),
         Error::WitnessMalformed,
     );
+    // The good witness with four bytes inserted after the header and every offset moved
+    // to match: self-consistent, and still a valid spend if the fields may start late.
+    let gapped = {
+        let shift = |at: usize| (u32::from_le_bytes(good_witness[at..at + 4].try_into().unwrap()) + 4).to_le_bytes();
+        [&shift(0)[..], &shift(4), &shift(8), &shift(12), &[0; 4], &good_witness[16..]].concat()
+    };
+    assert_rejected(world.run(&with(gapped)), Error::WitnessMalformed);
+    // A lock field two bytes long cannot hold its own four-byte length. Without the
+    // guard the contract would stop on an arithmetic overflow, not with this code.
+    let short_field = [&[18u32, 16, 18, 18].map(u32::to_le_bytes).concat()[..], &[0, 0]].concat();
+    assert_rejected(world.run(&with(short_field)), Error::WitnessMalformed);
     assert_rejected(
         world.run(&with(witness_args(None, Some(&[1; 600]), None))),
         Error::FieldAbsent,
