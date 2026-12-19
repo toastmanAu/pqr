@@ -1,0 +1,32 @@
+[package]
+name = "bench-fndsa"
+description = "CKB-VM cycle benchmark: FN-DSA (Falcon) signature verification with Thomas Pornin's fn-dsa-vrfy"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+
+# Exactly one of n512 / n1024 / pq512 / pq1024 per build, so each binary carries one
+# verifier and one parameter set only.
+#   n*  : FN-DSA, Rust, fn-dsa-vrfy
+#   pq* : original (round 3) Falcon, padded signatures, PQClean "clean" C; `vartime`
+#         swaps PQClean's constant-time hash-to-point for its variable-time one
+[features]
+n512 = ["dep:fn-dsa-vrfy"]
+n1024 = ["dep:fn-dsa-vrfy"]
+pq512 = []
+pq1024 = []
+vartime = []
+
+[dependencies]
+ckb-std = { version = "=1.1.0", default-features = false, features = ["allocator", "dummy-atomic"] }
+fn-dsa-vrfy = { version = "=0.4.0", default-features = false, optional = true }
+
+[build-dependencies]
+cc = "1"
+
+[profile.release]
+overflow-checks = true
+opt-level = 3
+lto = true
+codegen-units = 1
+panic = "abort"

@@ -1,0 +1,38 @@
+[package]
+name = "bench-pq"
+description = "CKB-VM cycle benchmark: verification of standardised post-quantum signatures (SLH-DSA, ML-DSA, LMS)"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+
+# Exactly one scheme feature per build, so each binary carries one scheme only.
+[features]
+slh = ["dep:slh-dsa"]
+mldsa = ["dep:ml-dsa"]
+lms = ["dep:hbs-lms"]
+slh_sha2_128s = ["slh"]
+slh_sha2_128f = ["slh"]
+slh_shake_128s = ["slh"]
+slh_sha2_192s = ["slh"]
+mldsa44 = ["mldsa"]
+mldsa65 = ["mldsa"]
+lms_m32_h10_w8 = ["lms"]
+lms_m24_h10_w8 = ["lms"]
+lms_m24_h10_w2 = ["lms"]
+hss_rfc8554_tc1 = ["lms"]
+hss_rfc8554_tc2 = ["lms"]
+
+[dependencies]
+ckb-std = { version = "=1.1.0", default-features = false, features = ["allocator", "dummy-atomic"] }
+slh-dsa = { version = "=0.2.0", default-features = false, optional = true }
+ml-dsa = { version = "=0.1.3", default-features = false, optional = true }
+# RustCrypto lms-signature 0.1.0-rc.2 uses std and a hard getrandom dependency, so it
+# cannot build for riscv64imac-unknown-none-elf. hbs-lms (Fraunhofer AISEC) is no_std.
+hbs-lms = { version = "=0.1.1", default-features = false, optional = true }
+
+[profile.release]
+overflow-checks = true
+opt-level = 3
+lto = true
+codegen-units = 1
+panic = "abort"

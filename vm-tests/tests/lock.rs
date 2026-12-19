@@ -459,8 +459,9 @@ fn the_dearest_spend_fits_the_pool_limit() {
         let signed = sign_lock(&tx, &[0], &tree, 0, &leaf, None);
         let cycles = assert_accepted(world.run(&signed));
         report.push(format!(
-            "{name:<34} witness {:>5} B  {cycles:>10} cycles",
-            witnesses_of(&signed)[0].len()
+            "{name:<34} witness {:>5} B  tx {:>5} B  {cycles:>10} cycles",
+            witnesses_of(&signed)[0].len(),
+            signed.data().total_size()
         ));
         cycles
     };

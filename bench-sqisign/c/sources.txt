@@ -1,0 +1,24 @@
+# Verification-only source set of the SQIsign reference ("ref", lvl1, 64-bit radix),
+# relative to <the-sqisign>/src. No quaternion, id2iso, signature or GMP code.
+sqisign.c
+common/generic/fips202.c
+mp/ref/generic/mp.c
+gf/ref/lvl1/fp_p5248_64.c
+gf/ref/lvlx/fp.c
+gf/ref/lvlx/fp2.c
+precomp/ref/lvl1/ec_params.c
+precomp/ref/lvl1/e0_basis.c
+precomp/ref/lvl1/hd_splitting_transforms.c
+ec/ref/lvlx/ec.c
+ec/ref/lvlx/ec_jac.c
+ec/ref/lvlx/xisog.c
+ec/ref/lvlx/xeval.c
+ec/ref/lvlx/isog_chains.c
+ec/ref/lvlx/basis.c
+ec/ref/lvlx/biextension.c
+hd/ref/lvlx/hd.c
+hd/ref/lvlx/theta_structure.c
+hd/ref/lvlx/theta_isogenies.c
+verification/ref/lvlx/common.c
+verification/ref/lvlx/encode_verification.c
+verification/ref/lvlx/verify.c

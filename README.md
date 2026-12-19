@@ -39,6 +39,13 @@ bench-shrincs/scripts/bench.sh
 scripts/probe_guards.py                  # remove each guard in turn; a test must go red
 ```
 
+## How it compares
+
+[docs/signature-comparison.md](docs/signature-comparison.md) measures some 30 signature
+schemes and parameter choices in CKB-VM: SHRINCS at seven chain lengths, xjd's two
+Blockstream parameter sets, LMS, SLH-DSA, ML-DSA, FN-DSA, UOV and SQIsign. `scripts/compare.py`
+prints its main table.
+
 Needs the `riscv64imac-unknown-none-elf` Rust target and `ckb-debugger`.
 
 ## Reference code
