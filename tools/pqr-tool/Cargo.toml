@@ -1,0 +1,11 @@
+[package]
+name = "pqr-tool"
+description = "Host helper: CKB data hashes and script hashes for the build"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+
+[dependencies]
+blake2b-ref = "0.3.1"
+hex = "0.4"
+pqr-core = { path = "../../pqr-core" }

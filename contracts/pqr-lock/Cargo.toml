@@ -1,0 +1,10 @@
+[package]
+name = "pqr-lock"
+description = "Lock whose args are a Merkle root of SHRINCS, P-521 and hybrid leaves"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+ckb-std.workspace = true
+pqr-core.workspace = true

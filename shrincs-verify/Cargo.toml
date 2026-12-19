@@ -1,0 +1,24 @@
+[package]
+name = "shrincs-verify"
+description = "no_std verifier for SHRINCS signatures (draft at SHRINCS/shrincs-bip f6ec72b)"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+
+[dependencies]
+sha2 = { version = "=0.11.3", default-features = false }
+
+[features]
+# Test-grade key generation and signing (needs alloc). Never enable in a contract.
+signer = []
+
+[dev-dependencies]
+hex = "0.4"
+# Turns the signer on for this crate's own tests.
+shrincs-verify = { path = ".", features = ["signer"] }
+
+[profile.dev]
+opt-level = 2
+
+[profile.test]
+opt-level = 2

@@ -1,0 +1,17 @@
+[package]
+name = "bench-p521"
+description = "CKB-VM cycle benchmark: P-521 ECDSA verification (RustCrypto p521)"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+
+[dependencies]
+ckb-std = { version = "=1.1.0", default-features = false, features = ["allocator", "dummy-atomic"] }
+p521 = { version = "=0.14.0", default-features = false, features = ["ecdsa"] }
+
+[profile.release]
+overflow-checks = true
+opt-level = 3
+lto = true
+codegen-units = 1
+panic = "abort"

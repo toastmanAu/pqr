@@ -1,0 +1,17 @@
+[package]
+name = "bench-shrincs"
+description = "CKB-VM cycle benchmark: SHRINCS signature verification"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+
+[dependencies]
+ckb-std = { version = "=1.1.0", default-features = false, features = ["allocator", "dummy-atomic"] }
+shrincs-verify = { path = "../shrincs-verify" }
+
+[profile.release]
+overflow-checks = true
+opt-level = 3
+lto = true
+codegen-units = 1
+panic = "abort"

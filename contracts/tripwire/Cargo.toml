@@ -1,0 +1,15 @@
+[package]
+name = "tripwire"
+description = "Type script of the Tripwire cell: destroyed only by a P-521 signature nobody should be able to make"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+ckb-std.workspace = true
+pqr-core.workspace = true
+
+[features]
+# Swaps the unknown-key point for a key whose private scalar is public. Tests only:
+# a Tripwire built this way can be tripped by anyone.
+test-key = []

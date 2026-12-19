@@ -1,0 +1,8 @@
+target/
+build/
+third_party/
+__pycache__/
+.remember/
+.claude/settings.local.json
+# Throwaway benchmark key; scripts/gen_vectors.py makes a new one.
+bench-p521/vectors/key.pem
