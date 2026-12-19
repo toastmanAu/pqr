@@ -12,7 +12,7 @@ ckb-testtool = "=1.1.1"
 # from the written rule, so the contracts are not checked against their own code.
 pqr-core = { path = "../pqr-core" }
 shrincs-verify = { path = "../shrincs-verify", features = ["signer"] }
-p521 = { version = "=0.14.0", features = ["ecdsa"] }
+p521 = { version = "=0.14.1", features = ["ecdsa"] }
 sha2 = "=0.11.3"
 hex = "0.4"
 
