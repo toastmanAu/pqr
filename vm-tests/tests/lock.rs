@@ -1,13 +1,13 @@
 //! The lock, run as the real RISC-V binary. Every refusal is asserted by exit code.
 
 use pqr_core::Error;
-use pqr_vm_tests::keys::{p521_key, p521_sign_both};
+use pqr_vm_tests::keys::{secp256k1_key, secp256k1_sign_both};
 use pqr_vm_tests::*;
 
-const P521_KEYS: usize = 1 + 133;
+const SECP256K1_KEYS: usize = 1 + 33;
 
-fn p521_leaf() -> Leaf {
-    Leaf::P521(p521_key(b"owner"))
+fn secp256k1_leaf() -> Leaf {
+    Leaf::Secp256k1(secp256k1_key(b"owner"))
 }
 
 fn stateful_leaf() -> Leaf {
@@ -19,7 +19,7 @@ fn stateless_leaf() -> Leaf {
 }
 
 fn hybrid_leaf(state: Option<u64>) -> Leaf {
-    Leaf::Hybrid(ShrincsSigner::new(2, 3, state), p521_key(b"hybrid"))
+    Leaf::Hybrid(ShrincsSigner::new(2, 3, state), secp256k1_key(b"hybrid"))
 }
 
 fn single(leaf: &Leaf) -> Tree {
@@ -65,10 +65,10 @@ fn a_stateless_shrincs_leaf_spends() {
 }
 
 #[test]
-fn a_p521_leaf_spends_while_the_tripwire_cell_is_a_dep() {
+fn a_secp256k1_leaf_spends_while_the_tripwire_cell_is_a_dep() {
     let mut world = World::new();
     let deps = [world.tripwire_dep()];
-    let tx = signed_spend(&mut world, &p521_leaf(), &deps);
+    let tx = signed_spend(&mut world, &secp256k1_leaf(), &deps);
     assert_accepted(world.run(&tx));
 }
 
@@ -84,9 +84,9 @@ fn a_hybrid_leaf_spends_without_the_tripwire() {
 // ---- the Tripwire gate -------------------------------------------------------
 
 #[test]
-fn a_p521_leaf_without_the_tripwire_dep_is_refused() {
+fn a_secp256k1_leaf_without_the_tripwire_dep_is_refused() {
     let mut world = World::new();
-    let tx = signed_spend(&mut world, &p521_leaf(), &[]);
+    let tx = signed_spend(&mut world, &secp256k1_leaf(), &[]);
     assert_rejected(world.run(&tx), Error::TripwireMissing);
 }
 
@@ -99,7 +99,7 @@ fn a_look_alike_tripwire_cell_does_not_count() {
     let look_alike = world.cell(ckb(200), &always, Some(&other));
     // A cell with no type script at all, and one whose LOCK hash is irrelevant.
     let untyped = world.cell(ckb(200), &always, None);
-    let tx = signed_spend(&mut world, &p521_leaf(), &[dep(&look_alike), dep(&untyped)]);
+    let tx = signed_spend(&mut world, &secp256k1_leaf(), &[dep(&look_alike), dep(&untyped)]);
     assert_rejected(world.run(&tx), Error::TripwireMissing);
 }
 
@@ -109,17 +109,17 @@ fn the_tripwire_dep_is_found_wherever_it_sits_among_the_deps() {
     let always = world.always_lock.clone();
     let untyped = world.cell(ckb(200), &always, None);
     let deps = [dep(&untyped), world.tripwire_dep()];
-    let tx = signed_spend(&mut world, &p521_leaf(), &deps);
+    let tx = signed_spend(&mut world, &secp256k1_leaf(), &deps);
     assert_accepted(world.run(&tx));
 }
 
 // ---- signatures --------------------------------------------------------------
 
 #[test]
-fn a_high_s_p521_signature_is_refused() {
+fn a_high_s_secp256k1_signature_is_refused() {
     let mut world = World::new();
-    let key = p521_key(b"owner");
-    let leaf = Leaf::P521(key.clone());
+    let key = secp256k1_key(b"owner");
+    let leaf = Leaf::Secp256k1(key.clone());
     let tree = single(&leaf);
     let deps = [world.tripwire_dep()];
     let unsigned = world.spend(&tree.root(), 1, &deps);
@@ -129,35 +129,35 @@ fn a_high_s_p521_signature_is_refused() {
         &low_tx,
         pqr_core::sighash::LOCK_DOMAIN,
         &[0],
-        LOCK_CONTENT_OFFSET + P521_KEYS + 1..LOCK_CONTENT_OFFSET + P521_KEYS + 1 + 132,
+        LOCK_CONTENT_OFFSET + SECP256K1_KEYS + 1..LOCK_CONTENT_OFFSET + SECP256K1_KEYS + 1 + 64,
     );
-    let (low, high) = p521_sign_both(&key, &digest);
+    let (low, high) = secp256k1_sign_both(&key, &digest);
     assert_eq!(
-        &witnesses_of(&low_tx)[0][LOCK_CONTENT_OFFSET + P521_KEYS + 1..],
+        &witnesses_of(&low_tx)[0][LOCK_CONTENT_OFFSET + SECP256K1_KEYS + 1..],
         &low,
         "the test recomputed the signer's digest"
     );
-    let high_tx = edit_spend(&low_tx, |spend| spend[P521_KEYS + 1..].copy_from_slice(&high));
+    let high_tx = edit_spend(&low_tx, |spend| spend[SECP256K1_KEYS + 1..].copy_from_slice(&high));
     assert_accepted(world.run(&low_tx));
-    assert_rejected(world.run(&high_tx), Error::P521HighS);
+    assert_rejected(world.run(&high_tx), Error::Secp256k1HighS);
 }
 
 #[test]
 fn a_hybrid_leaf_needs_both_signatures() {
     let mut world = World::new();
     let tx = signed_spend(&mut world, &hybrid_leaf(Some(0)), &[]);
-    let keys = 1 + 48 + 133;
-    // Flip a bit of r (byte 65 keeps r below the group order).
-    let bad_p521 = edit_spend(&tx, |s| s[keys + 1 + 65] ^= 1);
-    assert_rejected(world.run(&bad_p521), Error::P521Verify);
+    let keys = 1 + 48 + 33;
+    // Flip a bit of r (its last byte keeps r below the group order).
+    let bad_secp256k1 = edit_spend(&tx, |s| s[keys + 1 + 31] ^= 1);
+    assert_rejected(world.run(&bad_secp256k1), Error::Secp256k1Verify);
     let bad_shrincs = edit_spend(&tx, |s| *s.last_mut().unwrap() ^= 1);
     assert_rejected(world.run(&bad_shrincs), Error::ShrincsVerify);
     // Dropping a byte changes the witness length, which the digest commits to, so the
-    // untouched P-521 signature is the first thing to fail.
+    // untouched secp256k1 signature is the first thing to fail.
     let short_shrincs = edit_spend(&tx, |s| {
         s.pop();
     });
-    assert_rejected(world.run(&short_shrincs), Error::P521Verify);
+    assert_rejected(world.run(&short_shrincs), Error::Secp256k1Verify);
     assert_accepted(world.run(&tx));
 }
 
@@ -190,7 +190,7 @@ fn a_signature_under_another_domain_or_context_is_refused() {
     );
     assert_rejected(world.run(&wrong_domain), Error::ShrincsVerify);
 
-    let leaf = p521_leaf();
+    let leaf = secp256k1_leaf();
     let tree = single(&leaf);
     let deps = [world.tripwire_dep()];
     let tx = world.spend(&tree.root(), 1, &deps);
@@ -204,28 +204,28 @@ fn a_signature_under_another_domain_or_context_is_refused() {
         pqr_core::sighash::TRIPWIRE_DOMAIN,
         pqr_core::SHRINCS_CONTEXT,
     );
-    assert_rejected(world.run(&wrong_domain), Error::P521Verify);
+    assert_rejected(world.run(&wrong_domain), Error::Secp256k1Verify);
 }
 
 #[test]
-fn a_p521_signature_cannot_be_moved_between_leaves_of_the_same_key() {
-    // One P-521 key sits in a hybrid leaf and in a P-521-only leaf of the same tree.
+fn a_secp256k1_signature_cannot_be_moved_between_leaves_of_the_same_key() {
+    // One secp256k1 key sits in a hybrid leaf and in a secp256k1-only leaf of the same tree.
     let mut world = World::new();
-    let key = p521_key(b"shared");
+    let key = secp256k1_key(b"shared");
     let hybrid = Leaf::Hybrid(ShrincsSigner::new(3, 3, Some(0)), key.clone());
-    let alone = Leaf::P521(key);
+    let alone = Leaf::Secp256k1(key);
     let tree = Tree::new(&[hybrid.bytes(), alone.bytes()]);
     let deps = [world.tripwire_dep()];
     let tx = world.spend(&tree.root(), 1, &deps);
     let via_hybrid = sign_lock(&tx, &[0], &tree, 0, &hybrid, None);
     assert_accepted(world.run(&via_hybrid));
 
-    // Lift the P-521 signature out of the hybrid spend into a spend of the other leaf.
+    // Lift the secp256k1 signature out of the hybrid spend into a spend of the other leaf.
     let hybrid_spend = &witnesses_of(&via_hybrid)[0][LOCK_CONTENT_OFFSET..];
-    let signature = &hybrid_spend[1 + 48 + 133 + 1 + 32..][..132];
+    let signature = &hybrid_spend[1 + 48 + 33 + 1 + 32..][..64];
     let lifted = spend_bytes(&alone.bytes(), &tree.proof(1), signature);
     let lifted_tx = set_witness(&tx, 0, witness_args(Some(&lifted), None, None));
-    assert_rejected(world.run(&lifted_tx), Error::P521Verify);
+    assert_rejected(world.run(&lifted_tx), Error::Secp256k1Verify);
 }
 
 // ---- the Merkle commitment ---------------------------------------------------
@@ -233,11 +233,11 @@ fn a_p521_signature_cannot_be_moved_between_leaves_of_the_same_key() {
 #[test]
 fn every_leaf_of_a_tree_spends_with_its_own_proof() {
     let leaves = [
-        p521_leaf(),
+        secp256k1_leaf(),
         stateful_leaf(),
         hybrid_leaf(Some(1)),
         Leaf::Shrincs(ShrincsSigner::new(4, 1, Some(1))),
-        Leaf::P521(p521_key(b"second")),
+        Leaf::Secp256k1(secp256k1_key(b"second")),
     ];
     let tree = Tree::new(&leaves.iter().map(Leaf::bytes).collect::<Vec<_>>());
     // Five leaves: proofs of length 3 for the first four, 1 for the promoted fifth.
@@ -284,7 +284,7 @@ fn changing_the_transaction_after_signing_is_refused() {
     use ckb_testtool::ckb_types::{packed::CellOutput, prelude::*};
     for (leaf, error) in [
         (stateful_leaf(), Error::ShrincsVerify),
-        (p521_leaf(), Error::P521Verify),
+        (secp256k1_leaf(), Error::Secp256k1Verify),
     ] {
         let mut world = World::new();
         let deps = [world.tripwire_dep()];
@@ -403,10 +403,10 @@ fn malformed_witnesses_are_refused() {
 }
 
 #[test]
-fn a_p521_spend_must_be_exactly_its_size() {
+fn a_secp256k1_spend_must_be_exactly_its_size() {
     let mut world = World::new();
     let deps = [world.tripwire_dep()];
-    let tx = signed_spend(&mut world, &p521_leaf(), &deps);
+    let tx = signed_spend(&mut world, &secp256k1_leaf(), &deps);
     assert_rejected(world.run(&edit_spend(&tx, |s| s.push(0))), Error::SpendMalformed);
     assert_rejected(
         world.run(&edit_spend(&tx, |s| {
@@ -455,7 +455,7 @@ fn the_dearest_spend_fits_the_pool_limit() {
     };
     measure("shrincs stateful (depth 3)", stateful_leaf(), 0);
     measure("shrincs stateless", stateless_leaf(), 0);
-    measure("p521", p521_leaf(), 0);
+    measure("secp256k1 only", secp256k1_leaf(), 0);
     measure("hybrid, stateful shrincs", hybrid_leaf(Some(0)), 0);
     measure("hybrid, stateless shrincs", hybrid_leaf(None), 0);
     let dearest = measure("hybrid, stateless, 10-hash proof", hybrid_leaf(None), 10);

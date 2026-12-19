@@ -1,7 +1,7 @@
-//! The 64-byte message every signature in a spend signs:
+//! The 32-byte message every signature in a spend signs:
 //!
 //! ```text
-//! SHA-512( domain (16)
+//! SHA-256( domain (16)
 //!        | transaction hash (32)
 //!        | len | first witness of the script group, signatures hashed as zeros
 //!        | len | every other witness of the script group, in order
@@ -9,17 +9,17 @@
 //! ```
 //!
 //! `len` is the witness length as 8 little-endian bytes. This is the shape of CKB's
-//! `sighash_all`, with SHA-512 in place of blake2b so that the result is directly a
-//! P-521 ECDSA-with-SHA-512 digest. Witnesses are streamed, so their size is not capped
+//! `sighash_all`, with SHA-256 in place of blake2b so that the result is directly a
+//! secp256k1 ECDSA-with-SHA-256 digest. SHRINCS signs the same 32 bytes. Witnesses are streamed, so their size is not capped
 //! (the genesis secp256k1 lock refuses any it hashes over 32 KiB).
 
 use crate::Error;
 use core::ops::Range;
-use sha2::{Digest, Sha512};
+use sha2::{Digest, Sha256};
 
 pub const LOCK_DOMAIN: &[u8; 16] = b"pqr/lock/v0\0\0\0\0\0";
 pub const TRIPWIRE_DOMAIN: &[u8; 16] = b"pqr/tripwire/v0\0";
-pub const DIGEST_SIZE: usize = 64;
+pub const DIGEST_SIZE: usize = 32;
 const CHUNK: usize = 1024;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -42,7 +42,7 @@ pub trait Tx {
 
 /// Hashes `len | witness`, with the bytes in `zeroed` replaced by zeros. Returns false
 /// when the witness does not exist.
-fn absorb<T: Tx>(h: &mut Sha512, tx: &T, scope: Scope, index: usize, zeroed: &Range<usize>) -> Result<bool, Error> {
+fn absorb<T: Tx>(h: &mut Sha256, tx: &T, scope: Scope, index: usize, zeroed: &Range<usize>) -> Result<bool, Error> {
     let mut buf = [0u8; CHUNK];
     let Some(size) = tx.witness(scope, index, 0, &mut buf)? else {
         return Ok(false);
@@ -68,7 +68,7 @@ fn absorb<T: Tx>(h: &mut Sha512, tx: &T, scope: Scope, index: usize, zeroed: &Ra
 
 /// `zeroed` is the byte range of the signatures inside the group's first witness.
 pub fn sighash<T: Tx>(tx: &T, domain: &[u8; 16], zeroed: Range<usize>) -> Result<[u8; DIGEST_SIZE], Error> {
-    let mut h = Sha512::new();
+    let mut h = Sha256::new();
     h.update(domain);
     h.update(tx.tx_hash()?);
     if !absorb(&mut h, tx, Scope::Group, 0, &zeroed)? {

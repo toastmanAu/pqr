@@ -7,7 +7,7 @@ use ckb_testtool::ckb_types::{
 };
 use pqr_core::sighash::{LOCK_DOMAIN, TRIPWIRE_DOMAIN};
 use pqr_core::Error;
-use pqr_vm_tests::keys::{p521_key, p521_sign_both, tripwire_test_key};
+use pqr_vm_tests::keys::{secp256k1_key, secp256k1_sign_both, tripwire_test_key};
 use pqr_vm_tests::*;
 
 /// Where the content of `WitnessArgs.input_type` starts when the lock field is absent.
@@ -59,11 +59,11 @@ fn destruction(
     world: &World,
     cell: &OutPoint,
     domain: &[u8; 16],
-    sign: impl Fn(&[u8; 64]) -> [u8; 132],
+    sign: impl Fn(&[u8; 32]) -> [u8; 64],
 ) -> TransactionView {
     let tx = world.tx(std::slice::from_ref(cell), &[]);
-    let placeholder = set_witness(&tx, 0, witness_args(None, Some(&[0; 132]), None));
-    let digest = sighash(&placeholder, domain, &[0], INPUT_TYPE_OFFSET..INPUT_TYPE_OFFSET + 132);
+    let placeholder = set_witness(&tx, 0, witness_args(None, Some(&[0; 64]), None));
+    let digest = sighash(&placeholder, domain, &[0], INPUT_TYPE_OFFSET..INPUT_TYPE_OFFSET + 64);
     set_witness(&tx, 0, witness_args(None, Some(&sign(&digest)), None))
 }
 
@@ -128,7 +128,7 @@ fn a_signature_under_the_tripwire_key_destroys_the_cell() {
     let world = World::new();
     let key = tripwire_test_key();
     let tx = destruction(&world, &world.tripwire_cell, TRIPWIRE_DOMAIN, |d| {
-        p521_sign_both(&key, d).0
+        secp256k1_sign_both(&key, d).0
     });
     assert_accepted(world.run(&tx));
 }
@@ -139,14 +139,14 @@ fn any_other_signature_is_refused() {
     let key = tripwire_test_key();
     let cell = &world.tripwire_cell;
 
-    let stranger = p521_key(b"stranger");
-    let by_stranger = destruction(&world, cell, TRIPWIRE_DOMAIN, |d| p521_sign_both(&stranger, d).0);
-    assert_rejected(world.run(&by_stranger), Error::P521Verify);
-    let high_s = destruction(&world, cell, TRIPWIRE_DOMAIN, |d| p521_sign_both(&key, d).1);
-    assert_rejected(world.run(&high_s), Error::P521HighS);
+    let stranger = secp256k1_key(b"stranger");
+    let by_stranger = destruction(&world, cell, TRIPWIRE_DOMAIN, |d| secp256k1_sign_both(&stranger, d).0);
+    assert_rejected(world.run(&by_stranger), Error::Secp256k1Verify);
+    let high_s = destruction(&world, cell, TRIPWIRE_DOMAIN, |d| secp256k1_sign_both(&key, d).1);
+    assert_rejected(world.run(&high_s), Error::Secp256k1HighS);
     // A signature the same key made for the lock's domain proves nothing here.
-    let lock_domain = destruction(&world, cell, LOCK_DOMAIN, |d| p521_sign_both(&key, d).0);
-    assert_rejected(world.run(&lock_domain), Error::P521Verify);
+    let lock_domain = destruction(&world, cell, LOCK_DOMAIN, |d| secp256k1_sign_both(&key, d).0);
+    assert_rejected(world.run(&lock_domain), Error::Secp256k1Verify);
 }
 
 #[test]
@@ -154,7 +154,7 @@ fn the_signature_is_bound_to_the_transaction() {
     let mut world = World::new();
     let key = tripwire_test_key();
     let tx = destruction(&world, &world.tripwire_cell.clone(), TRIPWIRE_DOMAIN, |d| {
-        p521_sign_both(&key, d).0
+        secp256k1_sign_both(&key, d).0
     });
     // Someone watching the pool redirects the bounty to themselves.
     let thief = world.lock_script(&[9; 32]);
@@ -162,7 +162,7 @@ fn the_signature_is_bound_to_the_transaction() {
         .as_advanced_builder()
         .set_outputs(vec![CellOutput::new_builder().capacity(ckb(100)).lock(thief).build()])
         .build();
-    assert_rejected(world.run(&redirected), Error::P521Verify);
+    assert_rejected(world.run(&redirected), Error::Secp256k1Verify);
 }
 
 #[test]
@@ -171,10 +171,10 @@ fn destruction_without_a_well_formed_signature_is_refused() {
     let tx = world.tx(std::slice::from_ref(&world.tripwire_cell), &[]);
     assert_rejected(world.run(&tx), Error::WitnessMissing);
     assert_rejected(
-        world.run(&set_witness(&tx, 0, witness_args(Some(&[0; 132]), None, None))),
+        world.run(&set_witness(&tx, 0, witness_args(Some(&[0; 64]), None, None))),
         Error::FieldAbsent,
     );
-    for size in [131, 133] {
+    for size in [63, 65] {
         let w = witness_args(None, Some(&vec![1; size]), None);
         assert_rejected(world.run(&set_witness(&tx, 0, w)), Error::SpendMalformed);
     }
@@ -189,17 +189,17 @@ fn the_cell_cannot_be_moved_even_with_a_valid_signature() {
         &world.tx(&[world.tripwire_cell.clone()], &[]),
         vec![output(&world, Some(&tripwire))],
     );
-    let placeholder = set_witness(&kept_alive, 0, witness_args(None, Some(&[0; 132]), None));
+    let placeholder = set_witness(&kept_alive, 0, witness_args(None, Some(&[0; 64]), None));
     let digest = sighash(
         &placeholder,
         TRIPWIRE_DOMAIN,
         &[0],
-        INPUT_TYPE_OFFSET..INPUT_TYPE_OFFSET + 132,
+        INPUT_TYPE_OFFSET..INPUT_TYPE_OFFSET + 64,
     );
     let signed = set_witness(
         &kept_alive,
         0,
-        witness_args(None, Some(&p521_sign_both(&key, &digest).0), None),
+        witness_args(None, Some(&secp256k1_sign_both(&key, &digest).0), None),
     );
     assert_rejected(world.run(&signed), Error::TripwireShape);
 }
@@ -211,9 +211,9 @@ fn the_release_tripwire_refuses_the_test_key() {
     let world = World::with_tripwire_binary("release");
     let key = tripwire_test_key();
     let tx = destruction(&world, &world.tripwire_cell, TRIPWIRE_DOMAIN, |d| {
-        p521_sign_both(&key, d).0
+        secp256k1_sign_both(&key, d).0
     });
-    assert_rejected(world.run(&tx), Error::P521Verify);
+    assert_rejected(world.run(&tx), Error::Secp256k1Verify);
 }
 
 #[test]

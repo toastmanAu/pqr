@@ -1,31 +1,29 @@
 //! Test keys and the three kinds of leaf.
 
-use p521::ecdsa::signature::hazmat::PrehashSigner;
-use p521::ecdsa::{Signature, SigningKey};
-use p521::elliptic_curve::scalar::IsHigh;
-use sha2::{Digest, Sha512};
+use k256::ecdsa::signature::hazmat::PrehashSigner;
+use k256::ecdsa::{Signature, SigningKey};
+use k256::elliptic_curve::scalar::IsHigh;
+use sha2::{Digest, Sha256};
 use shrincs_verify::signer;
 
-pub const P521_SIGNATURE_SIZE: usize = 132;
+pub const SECP256K1_SIGNATURE_SIZE: usize = 64;
 
-/// A P-521 key from a label. Deterministic, and obviously not secret.
-pub fn p521_key(label: &[u8]) -> SigningKey {
-    let mut scalar = [0u8; 66];
-    scalar[2..].copy_from_slice(&Sha512::digest(label));
-    SigningKey::from_slice(&scalar).unwrap()
+/// A secp256k1 key from a label. Deterministic, and obviously not secret.
+pub fn secp256k1_key(label: &[u8]) -> SigningKey {
+    SigningKey::from_slice(&Sha256::digest(label)).unwrap()
 }
 
 /// The key a `test-key` Tripwire accepts.
 pub fn tripwire_test_key() -> SigningKey {
-    p521_key(pqr_core::tripwire::TEST_SCALAR_TAG)
+    secp256k1_key(pqr_core::tripwire::TEST_SCALAR_TAG)
 }
 
-pub fn p521_public(key: &SigningKey) -> [u8; 133] {
-    key.verifying_key().to_sec1_point(false).as_bytes().try_into().unwrap()
+pub fn secp256k1_public(key: &SigningKey) -> [u8; 33] {
+    key.verifying_key().to_sec1_point(true).as_bytes().try_into().unwrap()
 }
 
 /// Both spellings of the RFC 6979 signature on `digest`: (low-s, high-s).
-pub fn p521_sign_both(key: &SigningKey, digest: &[u8; 64]) -> ([u8; 132], [u8; 132]) {
+pub fn secp256k1_sign_both(key: &SigningKey, digest: &[u8; 32]) -> ([u8; 64], [u8; 64]) {
     let signature: Signature = key.sign_prehash(digest).unwrap();
     let flipped = Signature::from_scalars(signature.r().to_bytes(), (-*signature.s()).to_bytes()).unwrap();
     let (low, high) = if bool::from(signature.s().is_high()) {
@@ -39,8 +37,8 @@ pub fn p521_sign_both(key: &SigningKey, digest: &[u8; 64]) -> ([u8; 132], [u8; 1
     )
 }
 
-pub fn p521_sign(key: &SigningKey, digest: &[u8; 64]) -> [u8; 132] {
-    p521_sign_both(key, digest).0
+pub fn secp256k1_sign(key: &SigningKey, digest: &[u8; 32]) -> [u8; 64] {
+    secp256k1_sign_both(key, digest).0
 }
 
 #[derive(Clone)]
@@ -77,35 +75,35 @@ impl ShrincsSigner {
 
 #[derive(Clone)]
 pub enum Leaf {
-    P521(SigningKey),
+    Secp256k1(SigningKey),
     Shrincs(ShrincsSigner),
     Hybrid(ShrincsSigner, SigningKey),
 }
 
 impl Leaf {
-    /// `version | keys`: SHRINCS key first, then P-521.
+    /// `version | keys`: SHRINCS key first, then secp256k1.
     pub fn bytes(&self) -> Vec<u8> {
         match self {
-            Leaf::P521(key) => [&[0x01][..], &p521_public(key)].concat(),
+            Leaf::Secp256k1(key) => [&[0x01][..], &secp256k1_public(key)].concat(),
             Leaf::Shrincs(s) => [&[0x02][..], &s.public()].concat(),
-            Leaf::Hybrid(s, key) => [&[0x03][..], &s.public(), &p521_public(key)].concat(),
+            Leaf::Hybrid(s, key) => [&[0x03][..], &s.public(), &secp256k1_public(key)].concat(),
         }
     }
 
     pub fn signatures_size(&self) -> usize {
         match self {
-            Leaf::P521(_) => P521_SIGNATURE_SIZE,
+            Leaf::Secp256k1(_) => SECP256K1_SIGNATURE_SIZE,
             Leaf::Shrincs(s) => s.signature_size(),
-            Leaf::Hybrid(s, _) => P521_SIGNATURE_SIZE + s.signature_size(),
+            Leaf::Hybrid(s, _) => SECP256K1_SIGNATURE_SIZE + s.signature_size(),
         }
     }
 
-    /// P-521 signature first, then SHRINCS.
-    pub fn sign(&self, digest: &[u8; 64], shrincs_context: &[u8]) -> Vec<u8> {
+    /// secp256k1 signature first, then SHRINCS.
+    pub fn sign(&self, digest: &[u8; 32], shrincs_context: &[u8]) -> Vec<u8> {
         match self {
-            Leaf::P521(key) => p521_sign(key, digest).to_vec(),
+            Leaf::Secp256k1(key) => secp256k1_sign(key, digest).to_vec(),
             Leaf::Shrincs(s) => s.sign(digest, shrincs_context),
-            Leaf::Hybrid(s, key) => [&p521_sign(key, digest)[..], &s.sign(digest, shrincs_context)].concat(),
+            Leaf::Hybrid(s, key) => [&secp256k1_sign(key, digest)[..], &s.sign(digest, shrincs_context)].concat(),
         }
     }
 }

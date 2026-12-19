@@ -4,7 +4,7 @@
 use pqr_core::sighash::{sighash, Scope, Tx, LOCK_DOMAIN, TRIPWIRE_DOMAIN};
 use pqr_core::witness::{field_content, FIELD_INPUT_TYPE, FIELD_LOCK};
 use pqr_core::Error;
-use sha2::{Digest, Sha512};
+use sha2::{Digest, Sha256};
 
 struct MockTx {
     hash: [u8; 32],
@@ -53,8 +53,8 @@ fn witness_args(fields: [Option<&[u8]>; 3]) -> Vec<u8> {
 }
 
 /// The rule written the obvious way, with every witness in memory.
-fn direct(tx: &MockTx, domain: &[u8; 16], zeroed: std::ops::Range<usize>) -> [u8; 64] {
-    let mut h = Sha512::new();
+fn direct(tx: &MockTx, domain: &[u8; 16], zeroed: std::ops::Range<usize>) -> [u8; 32] {
+    let mut h = Sha256::new();
     h.update(domain);
     h.update(tx.hash);
     let mut put = |w: &[u8]| {

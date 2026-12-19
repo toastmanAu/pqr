@@ -1,6 +1,6 @@
 [package]
 name = "tripwire"
-description = "Type script of the Tripwire cell: destroyed only by a P-521 signature nobody should be able to make"
+description = "Type script of the Tripwire cell: destroyed only by a secp256k1 signature nobody should be able to make"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

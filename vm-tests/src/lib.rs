@@ -18,7 +18,7 @@ use ckb_testtool::{
     },
     context::Context,
 };
-use sha2::{Digest, Sha256, Sha512};
+use sha2::{Digest, Sha256};
 use std::{fs, ops::Range, path::PathBuf, time::SystemTime};
 
 pub use keys::{Leaf, ShrincsSigner};
@@ -131,11 +131,11 @@ pub fn set_witness(tx: &TransactionView, index: usize, bytes: Vec<u8>) -> Transa
 }
 
 /// The sighash rule, computed from whole witnesses in memory:
-/// `SHA-512(domain | tx hash | len|w for the group's first witness with `zeroed` cleared,
+/// `SHA-256(domain | tx hash | len|w for the group's first witness with `zeroed` cleared,
 /// the group's other witnesses, then every witness past the last input)`.
-pub fn sighash(tx: &TransactionView, domain: &[u8; 16], group: &[usize], zeroed: Range<usize>) -> [u8; 64] {
+pub fn sighash(tx: &TransactionView, domain: &[u8; 16], group: &[usize], zeroed: Range<usize>) -> [u8; 32] {
     let witnesses = witnesses_of(tx);
-    let mut h = Sha512::new();
+    let mut h = Sha256::new();
     h.update(domain);
     h.update(tx.hash().as_slice());
     let mut put = |w: &[u8]| {

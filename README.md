@@ -1,17 +1,32 @@
 # pqr
 
-A CKB lock that needs both a P-521 ECDSA signature and a SHRINCS signature, with a
-Tripwire cell that shows on chain when P-521 has been broken. Nothing here is deployed
+A CKB lock that needs both a secp256k1 ECDSA signature and a SHRINCS signature, with a
+Tripwire cell that shows on chain when secp256k1 has been broken. Nothing here is deployed
 or audited.
 
 | Path | What |
 |---|---|
 | `shrincs-verify/` | `no_std` SHRINCS verifier, checked against the Python reference |
-| `pqr-core/` | Spend format, sighash, Merkle leaves, P-521 verify, Tripwire rules |
+| `pqr-core/` | Spend format, sighash, Merkle leaves, secp256k1 verify, Tripwire rules |
 | `contracts/` | `pqr-lock` and `tripwire` RISC-V binaries |
 | `vm-tests/` | `ckb-testtool` tests that run the built binaries |
 | `tools/pqr-tool/` | Data hash, script hash and key checks used by the build |
-| `bench-shrincs/`, `bench-p521/` | CKB-VM cycle benchmarks (`ckb-debugger`) |
+| `bench-shrincs/`, `bench-curves/`, `bench-p521/` | CKB-VM cycle benchmarks (`ckb-debugger`) |
+
+## Cost
+
+One input, measured under `ckb-testtool` (the per-transaction limit is 70M cycles):
+
+| Spend | Witness | Cycles |
+|---|---|---|
+| secp256k1 + stateful SHRINCS | 747 B | 3,465,525 |
+| secp256k1 + stateless SHRINCS | 5,944 B | 9,981,980 |
+| stateful SHRINCS only | 650 B | 1,311,092 |
+| secp256k1 only (needs the Tripwire) | 119 B | 2,220,103 |
+
+The classical leg was P-521 at first. It cost 19.6M cycles a verification against 2.0M
+for secp256k1 (`bench-curves/`), for a security margin the 128-bit SHRINCS leg does not
+share.
 
 ## Build and test
 

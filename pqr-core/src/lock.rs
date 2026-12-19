@@ -4,7 +4,7 @@ use crate::sighash::{sighash, Scope, Tx, LOCK_DOMAIN};
 use crate::spend::{self, MAX_SPEND_SIZE};
 use crate::tagged::Hash;
 use crate::witness::{field_content, FIELD_LOCK};
-use crate::{merkle, p521_ecdsa, Error, SHRINCS_CONTEXT};
+use crate::{merkle, secp256k1_ecdsa, Error, SHRINCS_CONTEXT};
 
 pub trait CellDeps {
     /// Whether some cell dep of the transaction has a type script with this hash.
@@ -31,8 +31,8 @@ pub fn verify<T: Tx + CellDeps>(tx: &T, root: &Hash, tripwire_type_hash: &Hash) 
     }
 
     let digest = sighash(tx, LOCK_DOMAIN, field.start + spend.signatures_offset..field.end)?;
-    if let (Some(key), Some(signature)) = (spend.p521_key, spend.p521_signature) {
-        p521_ecdsa::verify(key, &digest, signature)?;
+    if let (Some(key), Some(signature)) = (spend.secp256k1_key, spend.secp256k1_signature) {
+        secp256k1_ecdsa::verify(key, &digest, signature)?;
     }
     if let (Some(key), Some(signature)) = (spend.shrincs_key, spend.shrincs_signature) {
         shrincs_verify::verify(key, &digest, SHRINCS_CONTEXT, signature).map_err(|_| Error::ShrincsVerify)?;

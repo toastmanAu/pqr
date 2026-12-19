@@ -25,14 +25,14 @@ pub enum Error {
     RootMismatch = 10,
     /// An elliptic-curve leaf was used without the live Tripwire cell as a dep.
     TripwireMissing = 11,
-    /// The P-521 public key is not an uncompressed point on the curve.
-    P521Key = 12,
+    /// The secp256k1 public key is not a compressed point on the curve.
+    Secp256k1Key = 12,
     /// r or s is zero or not below the group order.
-    P521Signature = 13,
+    Secp256k1Signature = 13,
     /// s is in the upper half of the group order.
-    P521HighS = 14,
-    /// The P-521 signature does not verify.
-    P521Verify = 15,
+    Secp256k1HighS = 14,
+    /// The secp256k1 signature does not verify.
+    Secp256k1Verify = 15,
     /// The SHRINCS signature does not verify.
     ShrincsVerify = 16,
 

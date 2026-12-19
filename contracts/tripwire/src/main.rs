@@ -4,8 +4,8 @@
 //! - no input, one output: creation. The args must be the id derived from the
 //!   transaction's first input, so this type script can come into being once. The cell's
 //!   lock must be this same script: were it anyone's key, that person could veto the
-//!   destruction and keep elliptic-curve leaves alive after P-521 is broken.
-//! - one input, no output: destruction. `WitnessArgs.input_type` must hold a P-521
+//!   destruction and keep elliptic-curve leaves alive after secp256k1 is broken.
+//! - one input, no output: destruction. `WitnessArgs.input_type` must hold a secp256k1
 //!   signature of the transaction under the Tripwire key.
 //!
 //! Run as a lock, the group is always "one input, no output", so the lock demands the
@@ -20,16 +20,21 @@ use ckb_std::ckb_constants::{CellField, Source};
 use ckb_std::error::SysError;
 use ckb_std::{default_alloc, entry, syscalls};
 use pqr_core::chain::{args32, group_count, Chain};
-use pqr_core::p521_ecdsa::{self, SIGNATURE_SIZE};
+use pqr_core::secp256k1_ecdsa::{self, PUBLIC_KEY_SIZE, SIGNATURE_SIZE};
 use pqr_core::sighash::{sighash, Scope, Tx, TRIPWIRE_DOMAIN};
 use pqr_core::tripwire::{type_id, CELL_INPUT_SIZE};
 use pqr_core::witness::{field_content, FIELD_INPUT_TYPE};
 use pqr_core::Error;
 
 #[cfg(not(feature = "test-key"))]
-use pqr_core::tripwire::NUMS_KEY as KEY;
+use pqr_core::tripwire::NUMS_KEY as CHOSEN_KEY;
 #[cfg(feature = "test-key")]
-use pqr_core::tripwire::TEST_KEY as KEY;
+use pqr_core::tripwire::TEST_KEY as CHOSEN_KEY;
+
+/// A static read through `black_box`, so the key stays in the binary as 33 contiguous
+/// bytes. `pqr-tool key-check` looks for exactly those bytes to tell a test build from
+/// a release build; a constant this short would otherwise be folded into instructions.
+static KEY: [u8; PUBLIC_KEY_SIZE] = CHOSEN_KEY;
 
 default_alloc!(16384, 1048576, 64);
 entry!(program_entry);
@@ -81,7 +86,7 @@ fn check_destruction() -> Result<(), Error> {
         .witness(Scope::Group, 0, field.start, &mut signature)?
         .ok_or(Error::Syscall)?;
     let digest = sighash(&Chain, TRIPWIRE_DOMAIN, field)?;
-    p521_ecdsa::verify(&KEY, &digest, &signature)
+    secp256k1_ecdsa::verify(core::hint::black_box(&KEY), &digest, &signature)
 }
 
 fn run() -> Result<(), Error> {
