@@ -200,7 +200,7 @@ impl Secret {
 
     fn wots_c_pubkey(&self, height: u8, index: u64) -> Node {
         let tips: Vec<u8> = (0..WOTS_C_CHAIN_COUNT as u32)
-            .flat_map(|i| self.wots_c_chain(self.wots_c_secret(height, index, i), CHAIN_END, height, index, i))
+            .flat_map(|i| self.wots_c_chain(self.wots_c_secret(height, index, i), WOTS_C_CHAIN_END, height, index, i))
             .collect();
         self.t.hash(&Adrs::new(height, index, SF_WOTS_C_PK, 0, 0, 0), &tips)
     }
@@ -260,12 +260,12 @@ impl Secret {
         let digest = message_digest(&r, &self.pk_seed, &self.sf_root, &body, &leaf);
 
         let grind = Adrs::new(height, index, SF_WOTS_C_GRIND, 0, 0, 0);
-        let digits_for = |c: u16| nibbles(&self.t.grind(&grind, &digest, c));
+        let digits_for = |c: u16| self.t.grind(&grind, &digest, c);
         let (counter, digits) = match forced_counter {
             Some(c) => (c, digits_for(c)),
             None => (0..=u16::MAX)
                 .map(|c| (c, digits_for(c)))
-                .find(|(_, d)| d.iter().map(|x| u32::from(*x)).sum::<u32>() == WOTS_C_CONSTANT_SUM)
+                .find(|(_, d)| d.iter().sum::<u32>() == WOTS_C_CONSTANT_SUM)
                 .ok_or(SignError::GrindExhausted)?,
         };
 
@@ -278,7 +278,7 @@ impl Secret {
         sig.extend_from_slice(&counter.to_be_bytes());
         for (i, steps) in digits.iter().enumerate() {
             let sk = self.wots_c_secret(height, index, i as u32);
-            sig.extend_from_slice(&self.wots_c_chain(sk, u32::from(*steps), height, index, i as u32));
+            sig.extend_from_slice(&self.wots_c_chain(sk, *steps, height, index, i as u32));
         }
         for level in 0..leaf_depth {
             let sibling = index.checked_shr(level as u32).unwrap_or(0) ^ 1;

@@ -66,8 +66,8 @@ impl ShrincsSigner {
     /// Signature length, which does not depend on the message.
     pub fn signature_size(&self) -> usize {
         match self.state {
-            // indicator, R, one index byte (depth <= 8), counter, 32 chains, the path
-            Some(_) => 1 + 16 + 1 + 2 + 32 * 16 + 16 * usize::from(self.secret[65]),
+            // indicator, R, one index byte (depth <= 8), counter, 26 chains, the path
+            Some(_) => 1 + 16 + 1 + 2 + 26 * 16 + 16 * usize::from(self.secret[65]),
             None => 5777,
         }
     }

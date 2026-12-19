@@ -21,6 +21,7 @@ fn unhex(s: &str) -> Vec<u8> {
 }
 
 #[test]
+#[ignore = "trial: 5-bit digits are not the draft, so its stateful vectors no longer apply"]
 fn keygen_reproduces_every_reference_key() {
     let rows = rows("keygen.csv");
     assert_eq!(rows.len(), 6);
@@ -34,6 +35,7 @@ fn keygen_reproduces_every_reference_key() {
 }
 
 #[test]
+#[ignore = "trial: 5-bit digits are not the draft, so its stateful vectors no longer apply"]
 fn signing_reproduces_every_reference_signature() {
     let rows = rows("signatures_valid.csv");
     assert_eq!(rows.len(), 6);
@@ -64,8 +66,8 @@ fn signatures_outside_the_reference_vectors_verify() {
     // (state counter, hedging randomness, expected signature size)
     type Case = (Option<u64>, Option<&'static [u8; 16]>, usize);
     let cases: [Case; 4] = [
-        (Some(0), None, 548 + 2 * 16),
-        (Some(7), None, 548 + 2 * 16),
+        (Some(0), None, 452 + 2 * 16),
+        (Some(7), None, 452 + 2 * 16),
         (Some(8), None, 5777),
         (None, Some(&[9u8; 16]), 5777),
     ];

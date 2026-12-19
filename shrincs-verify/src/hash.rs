@@ -1,6 +1,6 @@
 //! SHA-256 instantiations of the SHRINCS tweakable hashes and message hashes.
 
-use crate::params::N;
+use crate::params::{N, WOTS_C_CHAIN_COUNT, WOTS_C_DIGIT_BITS};
 use sha2::{Digest, Sha256};
 
 pub type Node = [u8; N];
@@ -59,13 +59,15 @@ impl Tweak {
     }
 
     /// H_grind: only the first 10 address bytes are hashed.
-    pub fn grind(&self, adrs: &Adrs, digest: &[u8; 32], counter: u16) -> Node {
+    /// TRIAL: returns the digits, read from the whole 32-byte hash, because 26 five-bit
+    /// digits do not fit in a 16-byte node.
+    pub fn grind(&self, adrs: &Adrs, digest: &[u8; 32], counter: u16) -> [u32; WOTS_C_CHAIN_COUNT] {
         let mut h = self.midstate.clone();
         h.update(&adrs.0[..10]);
         h.update(digest);
         h.update([0u8; 8]);
         h.update(counter.to_be_bytes());
-        truncate(&h.finalize())
+        base_2b(&h.finalize(), WOTS_C_DIGIT_BITS)
     }
 }
 
