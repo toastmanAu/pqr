@@ -14,8 +14,9 @@ Short answers:
   signature that costs 1.2M cycles. CKB prices that spend by its bytes and leaves the
   cycles almost unused. Moving to 7-bit digits gives 340 bytes at 4.0M cycles and a spend
   21% lighter. That would be a departure from the draft, so it is a decision, not a fix.
-- **The stateless fallback is the weak part.** Ours is 5,777 bytes. Blockstream's two
-  parameter sets, as built by xjd, are 2,568 and 4,104 bytes.
+- **The stateless fallback is a choice about signature count.** Ours is 5,777 bytes and
+  good for 2^40 signatures per key. Blockstream's two sets, as built by xjd, are 2,568
+  and 4,104 bytes and good for 2^20.
 - **SQIsign does not fit.** One verification is 98.9M cycles against a limit of 70M.
 
 ## How to read the numbers
@@ -88,10 +89,9 @@ Notes on rows:
   xjd's `shrincs-rs`, built here from commit `f597f79`. His verifier uses a faster
   SHA-256 than ours (about 3,700 cycles per chain step against about 4,500), so his rows
   are not directly comparable with the sweep rows step for step.
-- **Stateless rows allow different numbers of signatures per key.** FIPS 205 sets allow
-  2^64, the SP 800-230 draft sets 2^24, and the SHRINCS fallbacks far fewer. I have not
-  checked the exact limit of each SHRINCS fallback, so do not read the stateless rows as
-  like for like.
+- **Stateless rows allow different numbers of signatures per key**: 2^64 for FIPS 205,
+  2^40 for this repo's fallback, 2^24 for the SP 800-230 draft and 2^20 for the
+  Blockstream sets. See "Stateless signature limits" below.
 - **SLH-DSA-SHA2-128-24** is from NIST's April 2026 draft SP 800-230 (3,856-byte
   signature, read from the draft's Table 1). No library I found implements it, so it is
   not measured. Its structure (one tree, 2-bit digits) is close to SHRINCS-L's fallback,
@@ -182,15 +182,60 @@ only. Two caveats: the round-2 reference accepted four single-bit changes to a v
 signature (so signatures are malleable in that code), and round-3 parameters exist
 (83-byte key, 200-byte signature) and were not measured.
 
+## Stateless signature limits
+
+A stateless signature picks one of many few-time keys by hashing the message. Each
+signature that lands on the same few-time key reveals more of its secrets, so security
+falls as the number of signatures ever made under one public key grows. How fast depends
+on the parameter set, and it is the main thing a smaller fallback gives up.
+
+`scripts/stateless_limits.py` computes the standard SPHINCS+ estimate for each set. The
+figures are bits of security against this attack after that many signatures. All four
+sets are also capped at 128 bits by their 16-byte hashes, so anything above 128 is
+margin, not extra security.
+
+| Scheme | Sig B | 2^0 | 2^4 | 2^8 | 2^10 | 2^12 | 2^16 | 2^20 | 2^24 | 2^30 | 2^40 | 2^50 | 2^64 |
+|---|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|
+| SLH-DSA-SHA2-128s (FIPS 205) | 7,856 | 231 | 227 | 223 | 221 | 219 | 215 | 211 | 207 | 201 | 191 | 180 | 134 |
+| SLH-DSA-SHA2-128-24 (SP 800-230 draft) | 3,856 | 166 | 162 | 158 | 156 | 154 | 149 | 142 | 129 | 96 | 36 | 0 | -0 |
+| SHRINCS draft fallback (this repo) | 5,777 | 175 | 171 | 167 | 165 | 163 | 159 | 155 | 151 | 145 | 130 | 78 | -0 |
+| SHRINCS-B / SHRINCS-L fallback (xjd) | 2,568 | 153 | 149 | 145 | 143 | 141 | 136 | 128 | 117 | 87 | 28 | -0 | -0 |
+
+And the number of signatures each set can make before dropping below a given level:
+
+| Scheme | 128 bits until | 120 bits until | 112 bits until | 100 bits until |
+|---|--:|--:|--:|--:|
+| SLH-DSA-SHA2-128s (FIPS 205) | 2^64.7 | 2^65.7 | 2^66.5 | 2^67.6 |
+| SLH-DSA-SHA2-128-24 (SP 800-230 draft) | 2^24.1 | 2^25.8 | 2^27.2 | 2^29.3 |
+| SHRINCS draft fallback (this repo) | 2^40.9 | 2^43.4 | 2^45.2 | 2^47.3 |
+| SHRINCS-B / SHRINCS-L fallback (xjd) | 2^20.0 | 2^23.0 | 2^25.2 | 2^27.7 |
+
+- **The calculation reproduces the three published limits**: 2^64 for FIPS 205, 2^24
+  for the NIST draft and 2^40 for the SHRINCS draft. The Blockstream figure, 2^20, is
+  my calculation from the parameters in xjd's code; I did not find it stated there.
+- **Both Blockstream sets share one fallback design.** SHRINCS-B and SHRINCS-L differ
+  only in chain length, so they have the same limit and differ in size and cycles.
+- **Going past the limit is gradual.** At sixteen times its limit (2^24) the Blockstream
+  fallback still has 117 bits. At a thousand times (2^30) it has 87, which is not safe.
+- **2^20 is about a million signatures.** A person signing by hand never gets there. A
+  key that signs automatically for others, such as a payment channel or a custody
+  service, could be driven there by whoever is asking for signatures.
+- **The estimate leaves one thing out**: the Blockstream fallback makes the signer
+  search for a signature with a short proof. That can only make forgery harder, so the
+  figures for it are on the low side.
+
+So the size gap is not free. Like for like at 2^20, our design would also shrink; the
+5,777 bytes are the price of 2^40.
+
 ## What this means for the lock
 
 1. **Keep SHRINCS for the stateful leg.** Nothing hash-based comes close.
 2. **Decide whether to leave the draft's chain length.** 5-bit digits (452 bytes,
    1.3M cycles) or 7-bit digits (340 bytes, 4.0M cycles) are both lighter. Either breaks
    compatibility with the draft's test vectors.
-3. **Look hard at the stateless fallback.** It is ten times the size of the stateful
-   signature and the alternatives are much smaller. This needs the signature limits
-   compared first.
+3. **Decide how many fallback signatures a key needs.** A 2^20 limit buys a fallback
+   of 2,568 to 4,104 bytes in place of 5,777. That is enough for a person's wallet and
+   not for a service that signs whatever it is asked to.
 4. **A faster SHA-256 is worth about 18%** of every hash-based row. xjd's verifier
    already has one.
 5. **FN-DSA is the candidate for a third leg**, if a non-hash assumption is ever wanted
