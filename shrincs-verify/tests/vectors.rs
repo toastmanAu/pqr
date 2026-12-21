@@ -40,7 +40,6 @@ fn load() -> Vec<Case> {
 }
 
 #[test]
-#[ignore = "trial: 5-bit digits are not the draft, so its stateful vectors no longer apply"]
 fn agrees_with_the_reference_on_every_case() {
     let cases = load();
     let disagreements: Vec<String> = cases
@@ -60,7 +59,6 @@ fn agrees_with_the_reference_on_every_case() {
 
 /// Guards against a vector file that is too thin to mean anything.
 #[test]
-#[ignore = "trial: 5-bit digits are not the draft, so its stateful vectors no longer apply"]
 fn the_vector_file_covers_both_paths_and_both_verdicts() {
     let cases = load();
     let count = |stateless: bool, expected: bool| {
@@ -74,7 +72,7 @@ fn the_vector_file_covers_both_paths_and_both_verdicts() {
     assert!(count(false, false) >= 300, "stateful invalid: {}", count(false, false));
     assert!(count(true, false) >= 100, "stateless invalid: {}", count(true, false));
     let sizes: Vec<usize> = cases.iter().filter(|c| c.expected).map(|c| c.signature.len()).collect();
-    for size in [548, 4619, 5777] {
+    for size in [452, 4523, 5777] {
         assert!(sizes.contains(&size), "no valid signature of {size} bytes");
     }
 }
@@ -82,7 +80,6 @@ fn the_vector_file_covers_both_paths_and_both_verdicts() {
 /// Each rejection reason is reached by at least one reference-rejected case, so no
 /// error path is dead or shadowed by another.
 #[test]
-#[ignore = "trial: 5-bit digits are not the draft, so its stateful vectors no longer apply"]
 fn every_rejection_reason_is_exercised() {
     let cases = load();
     let reasons: Vec<Error> = cases

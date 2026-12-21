@@ -2,10 +2,20 @@
 """Build vectors/cases.csv for the Rust verifier, using the vendored Python reference
 as the oracle. Needs Python 3.11+ (the reference uses int.to_bytes(1)).
 
-1. Re-runs the authors' own generator and requires its output to hash to the
-   fingerprints they committed, which proves this copy of the reference is theirs.
-2. Signs extra cases (contexts, message sizes, every tree shape and size limit).
-3. Mutates every valid signature and records the REFERENCE's verdict for each mutant.
+TRIAL: this branch runs the draft at `WOTS_C_CHAIN_BITS = 5`. The reference derives the
+chain count and digit sum from that constant, so the oracle is the authors' code with
+exactly one line changed, in memory; the vendored file stays as they published it.
+
+1. Re-runs the authors' own generator, unmodified, in a separate process and requires
+   its output to hash to the fingerprints they committed, which proves this copy of the
+   reference is theirs.
+2. Loads the reference with the one constant changed and writes the authors' vector
+   files again, into vectors/trial/, for the Rust signer tests. Their key-generation
+   inputs are used as they are. Their signing inputs are secret keys that store the
+   stateful root computed with 4-bit digits, so that one field is recomputed first
+   (`rebased`), with the reference's own function.
+3. Signs extra cases (contexts, message sizes, every tree shape and size limit).
+4. Mutates every valid signature and records the REFERENCE's verdict for each mutant.
 
 Every `expected` value in the output is what `shrincs_verify` returned, never an
 assumption made here.
@@ -15,17 +25,40 @@ from __future__ import annotations
 import csv
 import hashlib
 import os
+import subprocess
 import sys
+import types
 from pathlib import Path
 from typing import NamedTuple, Optional
 
 ROOT = Path(__file__).resolve().parent.parent
 REFERENCE = ROOT / "reference"
+TRIAL = ROOT / "vectors" / "trial"
+DRAFT_LINE = "WOTS_C_CHAIN_BITS  = 4\n"
+TRIAL_LINE = "WOTS_C_CHAIN_BITS  = 5\n"
+CHECK_FLAG = "--check-official"
 sys.path.insert(0, str(REFERENCE))
-os.chdir(REFERENCE)  # the authors' generator writes to ./test_vectors
+
+if CHECK_FLAG in sys.argv:
+    os.chdir(REFERENCE)  # the authors' generator writes to ./test_vectors
+    from impl import shrincs  # noqa: E402
+else:
+    # The reference with one constant changed. It must be in place before the authors'
+    # generator is imported, because that imports `impl.shrincs` itself.
+    source = (REFERENCE / "impl" / "shrincs.py").read_text()
+    if source.count(DRAFT_LINE) != 1:
+        sys.exit("the reference no longer has exactly one WOTS_C_CHAIN_BITS line")
+    shrincs = types.ModuleType("impl.shrincs")
+    shrincs.__file__ = str(REFERENCE / "impl" / "shrincs.py")
+    sys.modules["impl.shrincs"] = shrincs
+    exec(compile(source.replace(DRAFT_LINE, TRIAL_LINE), shrincs.__file__, "exec"), shrincs.__dict__)  # noqa: S102
+    import impl  # noqa: E402
+
+    impl.shrincs = shrincs
+    TRIAL.mkdir(parents=True, exist_ok=True)
+    os.chdir(TRIAL)  # the authors' generator writes to ./test_vectors
 
 import gen_test_vectors as official  # noqa: E402
-from impl import shrincs  # noqa: E402
 
 
 class Case(NamedTuple):
@@ -45,6 +78,35 @@ def check_official_fingerprints() -> None:
         if produced != committed:
             sys.exit(f"{stem}.csv hashes to {produced}, the authors committed {committed}")
         sys.stderr.write(f"official {stem}.csv matches the committed fingerprint\n")
+
+
+def rebased(seckey: bytes) -> bytes:
+    """`seckey` with its stored stateful root recomputed for the trial parameters.
+
+    Layout, from `shrincs_keygen`: sk_seed | sk_prf | pk_seed | sl_root | structure | sf_root.
+    """
+    sk_seed, pk_seed, (shape, depth) = seckey[:16], seckey[32:48], seckey[64:66]
+    balanced = shape == shrincs.FXMSS_SHAPE_BALANCED
+    return seckey[:66] + shrincs.fxmss_node(sk_seed, 0, shrincs.FXMSS_HEIGHT, pk_seed, balanced, depth)
+
+
+def write_trial_vector_files(inputs: list) -> None:
+    """keygen.csv from the authors' generator; signatures_valid.csv in their format."""
+    os.makedirs("test_vectors", exist_ok=True)
+    official.generate_keygen_vectors()
+    with open("test_vectors/signatures_valid.csv", "w", encoding="utf-8", newline="") as fh:
+        writer = csv.writer(fh)
+        writer.writerow(["seckey", "pubkey", "message", "ctx", "opt_rand", "state_ctr", "signature"])
+        for inp in inputs:
+            signature = shrincs.shrincs_sign(inp.message, inp.ctx, inp.seckey, inp.state_ctr, inp.opt_rand)
+            pubkey = shrincs.shrincs_pubkey_from_seckey(inp.seckey)
+            if isinstance(signature, shrincs.Err) or not shrincs.shrincs_verify(inp.message, signature, inp.ctx, pubkey):
+                sys.exit("the reference cannot sign and verify one of the authors' inputs")
+            writer.writerow([
+                inp.seckey.hex(), pubkey.hex(), inp.message.hex(), inp.ctx.hex(),
+                "" if inp.opt_rand is None else inp.opt_rand.hex(),
+                "" if inp.state_ctr is None else inp.state_ctr, signature.hex(),
+            ])
 
 
 def keygen(label: bytes, balanced: bool, depth: int) -> bytes:
@@ -113,15 +175,26 @@ def mutants(case: Case) -> list[Case]:
 
 
 def main() -> None:
-    check_official_fingerprints()
+    if CHECK_FLAG in sys.argv:
+        check_official_fingerprints()
+        return
+    subprocess.run([sys.executable, __file__, CHECK_FLAG], check=True)
+    if (shrincs.WOTS_C_CHAIN_BITS, shrincs.WOTS_C_CHAIN_COUNT) != (5, 26):
+        sys.exit("the trial constant did not take effect")
+    sys.stderr.write(f"trial parameters: {shrincs.WOTS_C_CHAIN_COUNT} chains, digit sum {shrincs.WOTS_C_CONSTANT_SUM}\n")
+    inputs = [
+        official.SignVectorInput(i.message, i.ctx, rebased(i.seckey), i.state_ctr, i.opt_rand)
+        for i in official.SIGNATURES_VALID_TEST_VEC_INPUTS
+    ]
+    write_trial_vector_files(inputs)
 
     valid: list[Case] = []
-    for number, inp in enumerate(official.SIGNATURES_VALID_TEST_VEC_INPUTS, start=1):
+    for number, inp in enumerate(inputs, start=1):
         valid.append(sign(f"official-{number}", inp.seckey, inp.message, inp.ctx, inp.state_ctr, inp.opt_rand))
 
-    uxmss6 = official.SIGNATURES_VALID_TEST_VEC_INPUTS[0].seckey
-    bxmss5 = official.SIGNATURES_VALID_TEST_VEC_INPUTS[2].seckey
-    uxmss255 = official.SIGNATURES_VALID_TEST_VEC_INPUTS[4].seckey
+    uxmss6 = inputs[0].seckey
+    bxmss5 = inputs[2].seckey
+    uxmss255 = inputs[4].seckey
     bxmss1 = keygen(b"pqr-bxmss-1", True, 1)
     uxmss1 = keygen(b"pqr-uxmss-1", False, 1)
     ctx255 = bytes(range(255))
@@ -150,7 +223,7 @@ def main() -> None:
         judged("one-byte-stateless", pk, b"hello", b"", b"\xff"),
         judged("one-byte-stateful", pk, b"hello", b"", b"\x00"),
         judged("zero-filled-stateless", pk, b"hello", b"", b"\xff" + bytes(5776)),
-        judged("zero-filled-stateful", pk, b"hello", b"", b"\xfe" + bytes(547)),
+        judged("zero-filled-stateful", pk, b"hello", b"", b"\xfe" + bytes(shrincs.SHRINCS_SF_SIGNATURE_SIZE_MIN - 1)),
     ]
 
     accepted_mutants = [c.name for c in cases if c.expected and c not in valid]

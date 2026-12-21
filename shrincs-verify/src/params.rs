@@ -28,14 +28,15 @@ pub const SPHX_SIGNATURE_SIZE: usize = N + FORS_SIGNATURE_SIZE + HYPERTREE_SIGNA
 pub const SHRINCS_SL_SIGNATURE_SIZE: usize = 1 + SPHX_SIGNATURE_SIZE;
 
 // Stateful path (WOTS+C under a flexible XMSS tree).
-// TRIAL, not the draft: 5-bit digits. The draft has 32 chains of 15 steps and a digit
-// sum of 240. Here 26 chains of 31 steps carry 130 bits, and the sum is the largest a
-// signer still finds within about 2^12 counters (bench-wots, case b5-s528).
+// TRIAL: the draft with `WOTS_C_CHAIN_BITS = 5` in place of 4. Its reference derives
+// the rest: 26 chains of 31 steps in place of 32 chains of 15, and a digit sum of 402 in
+// place of 240. The 26th digit has only three bits of hash behind it; the reference
+// reads the missing two as zero.
 pub const WOTS_C_DIGIT_BITS: u32 = 5;
 pub const WOTS_C_CHAIN_END: u32 = (1 << WOTS_C_DIGIT_BITS) - 1;
 pub const WOTS_C_CHAIN_COUNT: usize = 26;
 pub const WOTS_C_CHAINS_SIZE: usize = WOTS_C_CHAIN_COUNT * N;
-pub const WOTS_C_CONSTANT_SUM: u32 = 528;
+pub const WOTS_C_CONSTANT_SUM: u32 = 402;
 pub const WOTS_C_SIGNATURE_SIZE: usize = 2 + WOTS_C_CHAINS_SIZE;
 pub const FXMSS_HEIGHT: u8 = 255;
 pub const FXMSS_INDEX_BITS: usize = 64;
