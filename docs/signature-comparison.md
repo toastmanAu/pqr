@@ -304,11 +304,26 @@ Through the lock:
 Stateless spends through the lock are left out of that table: the cost report signs a
 new message each run, and stateless cost moves by several percent with the message.
 
-### Together
+### Together (branch `try/5-bit-fast-sha256`)
 
-Not measured together. The two changes touch different things (how many hashes, and
-what one hash costs), so the estimate for 5-bit digits with the C hash is about 1.6M
-cycles for the stateful spend at 911 bytes.
+The two branches merged, with the C hash on.
+
+| Spend | `main` | 5-bit only | C hash only | Both |
+|---|--:|--:|--:|--:|
+| SHRINCS stateful: transaction bytes | 1,007 | 911 | 1,007 | 911 |
+| SHRINCS stateful: cycles | 1,311,092 | 2,067,628 | 992,150 | 1,558,106 |
+| Hybrid, stateful: transaction bytes | 1,104 | 1,008 | 1,104 | 1,008 |
+| Hybrid, stateful: cycles | 3,436,763 | 4,234,380 | 3,109,569 | 3,721,853 |
+| Lock binary bytes | 123,320 | 123,320 | 115,160 | 115,160 |
+
+- The estimate was about 1.6M cycles for the stateful spend; it measured 1,558,106.
+- Against `main` that is 96 bytes and 9% of the fee saved, for 19% more cycles on the
+  stateful spend and 8% more on the hybrid one.
+- The bare verifier takes 1,487,155 cycles for a 452-byte signature and 5,562,821 for
+  the 5,777-byte stateless one.
+- With both changes the verifier passes the reference's 5-bit vectors under either
+  hash, and the lock passes all its VM tests. The mutation probes were run on each
+  branch and not again on the merge.
 
 ## What this means for the lock
 
