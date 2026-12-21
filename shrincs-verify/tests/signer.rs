@@ -1,13 +1,13 @@
-//! The Rust signer must reproduce the reference's own vector files byte for byte.
-//! `reference/test_vectors/*.csv` were written by the authors' generator and matched
-//! their committed fingerprints (see `scripts/gen_cases.py`).
+//! The Rust signer must reproduce the reference's vector files byte for byte. TRIAL:
+//! `vectors/trial/test_vectors/*.csv` are the authors' inputs run through their reference
+//! with `WOTS_C_CHAIN_BITS = 5` (see `scripts/gen_cases.py`).
 
 use shrincs_verify::{signer, verify, Error};
 use std::{fs, path::PathBuf};
 
 fn rows(name: &str) -> Vec<Vec<String>> {
     let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("reference/test_vectors")
+        .join("vectors/trial/test_vectors")
         .join(name);
     let text = fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     text.lines()
@@ -64,8 +64,8 @@ fn signatures_outside_the_reference_vectors_verify() {
     // (state counter, hedging randomness, expected signature size)
     type Case = (Option<u64>, Option<&'static [u8; 16]>, usize);
     let cases: [Case; 4] = [
-        (Some(0), None, 548 + 2 * 16),
-        (Some(7), None, 548 + 2 * 16),
+        (Some(0), None, 452 + 2 * 16),
+        (Some(7), None, 452 + 2 * 16),
         (Some(8), None, 5777),
         (None, Some(&[9u8; 16]), 5777),
     ];

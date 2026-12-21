@@ -72,7 +72,7 @@ fn the_vector_file_covers_both_paths_and_both_verdicts() {
     assert!(count(false, false) >= 300, "stateful invalid: {}", count(false, false));
     assert!(count(true, false) >= 100, "stateless invalid: {}", count(true, false));
     let sizes: Vec<usize> = cases.iter().filter(|c| c.expected).map(|c| c.signature.len()).collect();
-    for size in [548, 4619, 5777] {
+    for size in [452, 4523, 5777] {
         assert!(sizes.contains(&size), "no valid signature of {size} bytes");
     }
 }
