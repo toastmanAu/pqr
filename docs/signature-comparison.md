@@ -322,8 +322,8 @@ The two branches merged, with the C hash on.
 - The bare verifier takes 1,487,155 cycles for a 452-byte signature and 5,562,821 for
   the 5,777-byte stateless one.
 - With both changes the verifier passes the reference's 5-bit vectors under either
-  hash, and the lock passes all its VM tests. The mutation probes were run on each
-  branch and not again on the merge.
+  hash, and the lock passes all its VM tests. All 36 mutation probes behave as on
+  `main`, run against the lock built with the C hash.
 
 ## What this means for the lock
 
