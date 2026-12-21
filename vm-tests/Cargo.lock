@@ -1470,7 +1470,6 @@ name = "pqr-core"
 version = "0.1.0"
 dependencies = [
  "k256",
- "sha2 0.11.3",
  "shrincs-verify",
 ]
 

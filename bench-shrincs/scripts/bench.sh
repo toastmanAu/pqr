@@ -8,6 +8,8 @@ CASES=$(mktemp)
 python3 scripts/embed_vectors.py > "$CASES"
 trap 'rm -f "$CASES"' EXIT
 # FEATURES=opt-sha256 measures the C SHA-256 (needs CLANG=clang-17).
+# The C SHA-256 reads and writes memory through pointers of another type.
+case "${FEATURES:-}" in *opt-sha256*) export CFLAGS_riscv64imac_unknown_none_elf="-fno-strict-aliasing" ;; esac
 cargo build --release --target riscv64imac-unknown-none-elf ${FEATURES:+--features "$FEATURES"} >&2
 BIN=target/riscv64imac-unknown-none-elf/release/bench-shrincs
 echo "binary_bytes $(stat -c %s "$BIN")"

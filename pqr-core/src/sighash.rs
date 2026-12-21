@@ -15,7 +15,7 @@
 
 use crate::Error;
 use core::ops::Range;
-use sha2::{Digest, Sha256};
+use shrincs_verify::Sha256;
 
 pub const LOCK_DOMAIN: &[u8; 16] = b"pqr/lock/v0\0\0\0\0\0";
 pub const TRIPWIRE_DOMAIN: &[u8; 16] = b"pqr/tripwire/v0\0";
@@ -83,5 +83,5 @@ pub fn sighash<T: Tx>(tx: &T, domain: &[u8; 16], zeroed: Range<usize>) -> Result
     while absorb(&mut h, tx, Scope::All, index, &nothing)? {
         index += 1;
     }
-    Ok(h.finalize().into())
+    Ok(h.finalize())
 }

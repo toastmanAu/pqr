@@ -15,6 +15,7 @@
 
 mod hash;
 mod sha;
+pub use sha::Sha256;
 pub mod params;
 #[cfg(feature = "signer")]
 pub mod signer;

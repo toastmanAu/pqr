@@ -1,6 +1,13 @@
 //! The one SHA-256 the verifier uses: `new`, `update`, `finalize`, and `Clone` so a
 //! hash can resume from a saved midstate. Pure Rust by default; the `opt-sha256` feature
-//! swaps in the C implementation from `ckb-opt-sha256`.
+//! swaps in the C implementation from `ckb-opt-sha256`. Exported so a contract built on
+//! this crate hashes with the same one and links a single implementation.
+//!
+//! The C code (166 lines, read for this trial) keeps its buffer in bounds and pads
+//! correctly. It also reads its state and writes its output through 64-bit pointers,
+//! which C only allows for suitably aligned memory of that type: build it with
+//! `-fno-strict-aliasing` (the build scripts here do), and see `finalize` for alignment.
+//! It assumes a little-endian machine and inputs under 4 GiB.
 
 #[cfg(not(feature = "opt-sha256"))]
 mod imp {
@@ -72,10 +79,15 @@ mod imp {
 
         #[inline(always)]
         pub fn finalize(mut self) -> [u8; 32] {
-            let mut out = [0u8; 32];
-            // SAFETY: `out` has room for the 32 bytes the C code writes.
-            unsafe { sha256_final(&mut self, out.as_mut_ptr()) };
-            out
+            // The C code stores the digest as four 64-bit words, so give it a buffer
+            // aligned for that.
+            #[repr(align(8))]
+            struct Aligned([u8; 32]);
+            let mut out = Aligned([0u8; 32]);
+            // SAFETY: `out` has room for the 32 bytes the C code writes and is aligned
+            // for its 64-bit stores.
+            unsafe { sha256_final(&mut self, out.0.as_mut_ptr()) };
+            out.0
         }
     }
 
@@ -91,6 +103,15 @@ mod imp {
 }
 
 pub use imp::Sha256;
+
+impl Sha256 {
+    /// The digest of `data` in one call.
+    pub fn digest(data: impl AsRef<[u8]>) -> [u8; 32] {
+        let mut h = Self::new();
+        h.update(data);
+        h.finalize()
+    }
+}
 
 #[cfg(test)]
 mod tests {

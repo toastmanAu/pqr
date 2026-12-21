@@ -24,6 +24,9 @@ case "$label" in test|release) ;; *) echo "unknown label: $label" >&2; exit 2 ;;
 rm -rf "$out"
 mkdir -p "$out"
 
+# The C SHA-256 reads and writes memory through pointers of another type.
+case "${PQR_LOCK_FEATURES:-}" in *opt-sha256*) export CFLAGS_riscv64imac_unknown_none_elf="-fno-strict-aliasing" ;; esac
+
 build() { # package, extra cargo args...
   local package="$1"; shift
   (cd "$root/contracts" && cargo build --release --target "$target" -p "$package" "$@")

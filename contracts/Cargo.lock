@@ -290,7 +290,6 @@ version = "0.1.0"
 dependencies = [
  "ckb-std",
  "k256",
- "sha2",
  "shrincs-verify",
 ]
 
@@ -300,7 +299,6 @@ version = "0.1.0"
 dependencies = [
  "ckb-std",
  "pqr-core",
- "shrincs-verify",
 ]
 
 [[package]]
