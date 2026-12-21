@@ -104,6 +104,12 @@ mod imp {
 
 pub use imp::Sha256;
 
+impl Default for Sha256 {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl Sha256 {
     /// The digest of `data` in one call.
     pub fn digest(data: impl AsRef<[u8]>) -> [u8; 32] {
