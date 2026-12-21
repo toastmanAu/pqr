@@ -236,32 +236,40 @@ one output, signature under a depth-3 tree), against `main` in the same session.
 
 ### 5-bit digits (branch `try/5-bit-digits`)
 
-26 chains of 31 steps with a digit sum of 528, in place of the draft's 32 chains of 15
-steps with a sum of 240.
+The draft with one constant changed: `WOTS_C_CHAIN_BITS = 5` in place of 4. Its reference
+derives the rest, which gives 26 chains of 31 steps with a digit sum of 402, in place of
+32 chains of 15 steps with a sum of 240.
 
 | Spend | `main` | 5-bit digits | Change |
 |---|--:|--:|--:|
 | SHRINCS stateful: transaction bytes | 1,007 | 911 | -96 |
-| SHRINCS stateful: cycles | 1,311,092 | 1,475,735 | +164,643 |
+| SHRINCS stateful: cycles | 1,311,092 | 2,067,628 | +756,536 |
 | Hybrid, stateful: transaction bytes | 1,104 | 1,008 | -96 |
-| Hybrid, stateful: cycles | 3,436,763 | 3,589,190 | +152,427 |
+| Hybrid, stateful: cycles | 3,436,763 | 4,234,380 | +797,617 |
 
 - The stateful signature goes from 548 to 452 bytes. Both spends stay priced on bytes,
   so each is about 9% lighter.
-- The sweep predicted 915 bytes (which includes 4 bytes the lock's report does not) and
-  1,475,278 cycles. The lock gave 911 and 1,475,735.
-- The cost is assurance. The draft's Python reference and test vectors do not cover
-  these parameters, so the five tests that depend on them are ignored on that branch.
-  What is left is our signer checking our verifier, plus the lock's own tests.
-- The signer needs about 4,000 hash attempts per signature in place of 64, and with the
-  2-byte counter fails to find one about once in ten million signatures. Retrying with
-  fresh randomness is not implemented.
+- The oracle is the authors' Python reference. `gen_cases.py` first proves the vendored
+  copy matches their committed fingerprints, then loads it with that one line changed
+  and regenerates every vector. The Rust signer reproduces its keys and signatures byte
+  for byte, and the verifier agrees with it on all 1,528 cases. The authors' signing
+  inputs store a stateful root computed with 4-bit digits, so that field is recomputed
+  first, with the reference's own function.
+- A sum of 402 is close to the average digit sum, so the signer finds a counter almost
+  at once and the verifier walks 404 chain steps. The sweep's 5-bit row used a sum of
+  528, which takes about 4,000 attempts to sign and leaves 278 steps to verify
+  (1,475,735 cycles through the lock in an earlier version of this branch). That sum is
+  not what the draft's formula gives, so it would need its own oracle.
+- 26 five-bit digits need 130 bits and the grinding hash supplies 128, so the last digit
+  has three bits of hash behind it. The reference reads the missing two as zero.
+- All 36 mutation probes behave as on `main`.
 
 ### C SHA-256 (branch `try/fast-sha256`)
 
-The `opt-sha256` feature of `shrincs-verify` hashes with `ckb-opt-sha256` 0.1.0 (from
+The `opt-sha256` feature hashes with `ckb-opt-sha256` 0.1.0 (from
 `nervosnetwork/ckb-vm-contrib`, the one xjd's verifier uses) in place of the Rust `sha2`
-crate. It is off by default.
+crate. It is off by default. The lock's own transaction and Merkle hashing use the same
+implementation as the verifier, so only one is linked.
 
 Bare verifier, same embedded vectors in both runs:
 
@@ -275,19 +283,23 @@ Through the lock:
 
 | Spend | Rust `sha2` | C hash | Change |
 |---|--:|--:|--:|
-| SHRINCS stateful: cycles | 1,311,248 | 1,010,086 | -23% |
-| Hybrid, stateful: cycles | 3,477,660 | 3,167,382 | -9% |
-| Lock binary bytes | 123,320 | 127,448 | +4,128 |
+| SHRINCS stateful: cycles | 1,311,257 | 992,150 | -24% |
+| Hybrid, stateful: cycles | 3,477,952 | 3,109,569 | -11% |
+| Lock binary bytes | 123,320 | 115,160 | -8,160 |
 
 - With the C hash on, the verifier still passes every case in the draft's reference
-  vectors, and the lock passes all its VM tests.
+  vectors, the lock passes all its VM tests, and all 36 mutation probes behave as on
+  `main`.
 - Fees do not change, because these spends are priced on bytes. The gain is room under
   the 70M cycle limit.
 - The hybrid spend gains less because the secp256k1 check is most of its cost.
-- The lock binary grows because its own transaction hashing still uses `sha2`, so both
-  are linked in.
 - It puts three unsafe C calls into a verifier that otherwise forbids unsafe code, and
-  the build then needs clang. The C code has been tested here, not reviewed.
+  the build then needs clang.
+- The 166 lines of C have been read. The buffer stays in bounds and the padding is
+  right. The code reads its state and writes the digest through 64-bit pointers, which
+  C allows only for aligned memory of that type, so the build scripts pass
+  `-fno-strict-aliasing` and the wrapper hands it an 8-byte-aligned output buffer. It
+  assumes a little-endian machine and inputs under 4 GiB.
 
 Stateless spends through the lock are left out of that table: the cost report signs a
 new message each run, and stateless cost moves by several percent with the message.
@@ -295,21 +307,24 @@ new message each run, and stateless cost moves by several percent with the messa
 ### Together
 
 Not measured together. The two changes touch different things (how many hashes, and
-what one hash costs), so the estimate for 5-bit digits with the C hash is about 1.1M
+what one hash costs), so the estimate for 5-bit digits with the C hash is about 1.6M
 cycles for the stateful spend at 911 bytes.
 
 ## What this means for the lock
 
 1. **Keep SHRINCS for the stateful leg.** Nothing hash-based comes close.
-2. **Decide whether to leave the draft's chain length.** 5-bit digits (452 bytes,
-   1.3M cycles) or 7-bit digits (340 bytes, 4.0M cycles) are both lighter. Either breaks
-   compatibility with the draft's test vectors. The 5-bit option has been tried in the
-   lock; see "Two trials in the real lock".
+2. **Decide whether to leave the draft's chain length.** 5-bit digits (452 bytes) or
+   7-bit digits (340 bytes) are both lighter. Either breaks compatibility with the
+   draft's published vectors. 5-bit digits have been tried in the lock, using the
+   draft's own rule for the digit sum, so the authors' reference still serves as the
+   oracle: 2.1M cycles for a stateful spend, against 1.3M today. See "Two trials in the
+   real lock". The cheaper sums in the sweep (1.3M bare at 5 bits, 4.0M at 7 bits) are
+   our own choice of sum and would need their own oracle.
 3. **Decide how many fallback signatures a key needs.** A 2^20 limit buys a fallback
    of 2,568 to 4,104 bytes in place of 5,777. That is enough for a person's wallet and
    not for a service that signs whatever it is asked to.
 4. **A faster SHA-256 cuts SHRINCS verification by a quarter.** Measured in the second
-   trial below. It saves cycles, not fees, and brings C and unsafe code into the verifier.
+   trial above. It saves cycles, not fees, and brings C and unsafe code into the verifier.
 5. **FN-DSA is the candidate for a third leg**, if a non-hash assumption is ever wanted
    alongside: cheap to verify, moderate size, soon to be a standard.
 
